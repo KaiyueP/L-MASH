@@ -1,0 +1,208 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,bm}
+\usepackage[hidelinks]{hyperref}
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\ket}[1]{|#1\rangle}
+\newcommand{\bra}[1]{\langle#1|}
+\title{A TC-only signed spectral Lindblad--MASH extension}
+\author{Implementation notes for \texttt{multimash}}
+\date{}
+\begin{document}
+\maketitle
+
+\paragraph{Scope and status.}
+This implementation retains the repository's multistate MASH coherent
+propagator and adds a signed spectral representation of photon amplitude
+damping. It is an experimental mixed quantum--classical extension, not a
+literal implementation of the two-state hybrid Redfield--MASH equations or
+the coefficient-phase algorithm of Ref.~\cite{morshed}. The conditional
+electronic dissipative map derived below is exact. Accuracy of its coupling
+to moving MASH nuclei must be assessed numerically. It does not claim exact
+open-system nuclear dynamics or a new equilibrium theorem.
+
+\section{TC model and the ground sector}
+The existing $N$-dimensional excited space contains the QD excitons followed
+by the one-photon cavity states $\ket{C_m}$. Its Hamiltonian is
+\begin{equation}
+ H_e(q)=H_0+\sum_k q_k V_k+V_0(q)I_N,
+ \qquad V_0(q)=\frac12\sum_k m_k\omega_k^2q_k^2.
+\end{equation}
+The classical nuclear kinetic energy is $\sum_k p_k^2/(2m_k)$.
+The full electronic space also contains $\ket{G}$: all QDs unexcited and
+all cavity modes empty. We take $H_{Gi}=0$ for $i\ne G$ and
+$H_{GG}=E_G+V_0(q)$. There is no additional linear vibronic coupling on $G$.
+The harmonic bath persists after photon emission.
+
+The ground state is stored as a separate absorbing sector, rather than an
+extra MASH oscillator. Thus $N$, the existing focused sampling, and the
+coherent surface selection are unchanged at zero loss. Output arrays have
+$N+1$ states, with $G$ always last, including in adiabatic output. This avoids
+silently changing the state-dependent MASH mapping constants merely by
+introducing a disconnected vacuum state. Ground--excited coherences,
+coherent driving, thermal photon absorption, and ground-state pumping are
+outside the present implementation.
+
+\section{Lindblad photon loss and units}
+For independent Markovian optical reservoirs in their vacuum states,
+\begin{align}
+ L_m&=\sqrt{\kappa_m}\ket{G}\bra{C_m},\\
+ \dot\rho&=-i[H,\rho]+\sum_m\left(L_m\rho L_m^\dagger
+                  -\frac12\{L_m^\dagger L_m,\rho\}\right).
+\end{align}
+Atomic units, $\hbar=1$, are used. The parameter $\kappa_m$ is a
+\emph{photon population} decay rate, not an amplitude decay rate:
+\begin{equation}
+ P_{C_m}(t)=e^{-\kappa_m t}P_{C_m}(0),\qquad
+ \kappa_m=1/\tau_m=\omega_m/Q_m,\qquad
+ \Gamma_m^{\rm energy}=\hbar\kappa_m.
+\end{equation}
+With $t_{\rm au}=2.4188843265857\times10^{-17}$ s,
+\begin{equation}
+ \kappa_{m,\rm au}=\frac{t_{\rm au}}{10^{-15}\tau_{m,\rm fs}}.
+\end{equation}
+A 100 fs population lifetime gives
+$\kappa_{\rm au}=2.4188843265857\times10^{-4}$ and a linewidth of
+approximately 6.58212 meV. Rates are saved in
+\texttt{cavity\_loss\_rates\_au}, with one entry per mode. They do not change
+when the CLI changes the displayed time units. Bare-cavity projectors are
+used; no secular replacement by independent polariton decay channels is made.
+
+For a dissipative interval $h$, let $D$ be diagonal in the original excited
+basis, with $D_{ii}=1$ on excitons and $D_{C_m C_m}=e^{-\kappa_m h/2}$.
+For a block-diagonal full electronic operator $(X,g)$, the exact loss map is
+\begin{equation}\label{eq:loss}
+ X'=DXD,\qquad
+ g'=g+\Tr X-\Tr(DXD).
+\end{equation}
+It follows either from the Lindblad equation or the Kraus operators
+$M_0=D\oplus1$ and
+$M_m=\sqrt{1-e^{-\kappa_m h}}\ket{G}\bra{C_m}$.
+For a constant prescribed nuclear configuration, the exact excited-block
+reference is $H_{\rm eff}=H_e-i\sum_m\kappa_m\ket{C_m}\bra{C_m}/2$.
+An unnormalized wavefunction evolving under $H_{\rm eff}$ gives the excited
+block; the missing norm is $P_G$. No renormalization is performed.
+
+\section{Mapping kernel and signed decomposition}
+The repository uses the multistate MASH mapping of Ref.~\cite{runeson}.
+For a normalized vector $c\in\mathbb C^N$, write
+\begin{align}
+ K_N(c)&=\alpha_Ncc^\dagger+b_NI_N,\\
+ \alpha_N&=\frac{N-1}{\sum_{j=1}^N j^{-1}-1},\qquad
+ b_N=\frac{1-\alpha_N}{N}.
+\end{align}
+Then $\Tr K_N=1$ and the population estimator is
+$\Phi_i=\alpha_N|c_i|^2+b_N$. Although its ensemble average represents
+physical populations, an individual kernel is not a positive density matrix.
+In particular, $\kappa\Phi_C$ is not generally a valid jump probability.
+The implemented extension requires $N\ge2$.
+
+An excited branch carries $wK_N(c)$; a ground branch carries
+$w\ket{G}\bra{G}$. The real weight $w$ may have either sign.
+For a unit-weight excited branch define
+\begin{align}
+ Y&=DK_N(c)D,\qquad s=\Tr Y,\qquad r=1-s,\\
+ R&=\frac{Y-b_NsI_N}{\alpha_N}
+   =(Dc)(Dc)^\dagger+
+     \frac{b_N}{\alpha_N}\operatorname{diag}(D_{ii}^2-s).
+\end{align}
+Numerically, the transferred weight is evaluated as
+\begin{equation}
+ r=\sum_m(1-e^{-\kappa_m h})
+       \big(\alpha_N|c_{C_m}|^2+b_N\big).
+\end{equation}
+Diagonalize the Hermitian matrix $R$,
+$R=\sum_j\lambda_j v_jv_j^\dagger$. Since $\Tr R=s$,
+\begin{equation}\label{eq:identity}
+ \boxed{\quad
+ Y=\sum_j\lambda_j K_N(v_j),\qquad
+ \sum_j\lambda_j+r=1.\quad}
+\end{equation}
+Indeed, the right-hand side of the first identity is
+$\alpha_NR+b_N(\sum_j\lambda_j)I_N=Y$.
+
+Let $S=|r|+\sum_j|\lambda_j|$. Draw one of the following branches:
+\begin{align}
+ G &:~p_G=|r|/S, & w'&=wS\operatorname{sgn}(r),\\
+ v_j &:~p_j=|\lambda_j|/S, & w'&=wS\operatorname{sgn}(\lambda_j).
+\end{align}
+Zero-weight branches are not selected. Equations~\eqref{eq:loss} and
+\eqref{eq:identity} prove that the conditional expectation of the sampled
+operator equals the exact Lindblad loss map, including excited-state
+coherences. Negative coefficients are retained, not clipped. Spectral
+resampling replaces the coefficient-phase update and its restricted
+real-valued phase-width equations. A sampled signed ground branch is not an
+individual positive-probability photon-detection record.
+
+At zero rates the implementation skips this step completely: $D=I$,
+$r=0$, $R=cc^\dagger$, and the existing coherent MASH trajectory is retained
+without resampling or changing $N$.
+
+\section{Nuclei and time integration}
+An excited branch uses the original MASH active surface
+$a=\arg\max_a |(U^\dagger c)_a|^2$ and nuclear force
+$-\nabla_q V_a$. Coherent changes use the existing MASH crossing search,
+momentum rescaling, and frustrated-hop treatment. Loss is applied outside
+that crossing search with a symmetric composition,
+\begin{equation}
+ {\cal D}_{h/2}\;\longrightarrow\;
+ {\cal M}_{h}\;\longrightarrow\;
+ {\cal D}_{h/2}.
+\end{equation}
+After dissipative resampling, the active excited surface and force are
+recomputed without a kinetic-energy rescaling. This is the reservoir-induced
+force-change prescription of this extension. It is part of the approximate
+mixed quantum--classical model, not a consequence of the electronic identity
+alone. Once a branch enters $G$, it remains there and its bath propagates
+with the existing harmonic Cayley step. Its momentum is not changed at
+emission. The optional frozen-nuclei mode evolves only the electronic part.
+Symmetric splitting controls the electronic splitting error on prescribed
+paths; convergence must still be checked near nuclear surface crossings.
+
+\section{Statistics, reproducibility, and limitations}
+All observables use arithmetic means over the $M$ sampled trajectories,
+\begin{equation}
+ \langle A\rangle_M=\frac1M\sum_{\ell=1}^M w_\ell A_\ell,
+ \qquad
+ {\rm SE}(A)=\sqrt{\frac{M^{-1}\sum_\ell(w_\ell A_\ell)^2-
+                              \langle A\rangle_M^2}{M-1}}.
+\end{equation}
+Do not divide by the number of surviving branches, the sum of signed
+weights, or the sum of absolute weights. The ensemble trace equals one
+in expectation; a finite sampled trace fluctuates. Weight moments and
+the diagnostic $(\sum_\ell w_\ell)^2/\sum_\ell w_\ell^2$ are saved.
+Signed cancellations may substantially increase variance, especially at long
+times or strong loss. This diagnostic is not a replacement for independent
+seed and trajectory-count convergence checks. Failed or overflowing
+trajectories stop the run rather than being dropped.
+
+Per-trajectory integer RNG streams avoid shared OpenMP randomness.
+Absolute batch IDs seed initial conditions and loss streams, preventing
+sample reuse on checkpoint restart. Checkpoint metadata include the full
+parameter-file hash, effective rates, sampling settings, and algorithm
+version. Changing physics requires a new checkpoint. Ground is always the
+last output index. In the new TC path only, density matrices use the standard
+convention $\rho_{nm}=\alpha_N c_n c_m^*+b_N\delta_{nm}$, rather than the
+complex-conjugated off-diagonal convention of the legacy output routine.
+
+The algebra and frozen-path electronic benchmarks do not establish accuracy
+for the full moving-nucleus model. The latter needs timestep, statistical,
+and preferably small-system quantum or alternative-method benchmarks.
+See \texttt{validation/README.md} for executable tests.
+
+\begin{thebibliography}{9}
+\bibitem{runeson} J. E. Runeson and D. E. Manolopoulos,
+``A multi-state mapping approach to surface hopping,''
+J. Chem. Phys. \textbf{159}, 094115 (2023),
+\href{https://doi.org/10.1063/5.0158147}{doi:10.1063/5.0158147}.
+\bibitem{morshed} O. Morshed et al.,
+``Room-temperature strong coupling between CdSe nanoplatelets and a
+metal--DBR Fabry--P\'erot cavity,'' J. Chem. Phys. \textbf{161}, 014710 (2024),
+\href{https://doi.org/10.1063/5.0210700}{doi:10.1063/5.0210700}, Appendix A.
+\bibitem{hybrid} K. Asnaashari and J. O. Richardson,
+``Open quantum--classical systems: A hybrid MASH master equation,''
+\href{https://arxiv.org/abs/2511.05282}{arXiv:2511.05282}, version 2 (2026).
+This reference develops the two-state method; its equations are not directly
+substituted into this multistate implementation.
+\end{thebibliography}
+\end{document}
