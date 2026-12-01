@@ -47,6 +47,9 @@ def read_args():
     parser.add_argument("-initpops", type=str, default=None,
                         help="Comma-separated probabilities for -initstates, e.g. '0.5,0.3,0.2'. Must sum to 1.")
     parser.add_argument("-initbasis",type=str,default='dia',choices=["dia","adia","site","exc"],help='Basis for initial state')
+    parser.add_argument("-initvec", type=str, default=None,
+                        help="Path to a .npy file holding a real initial electronic state vector (length ns, diabatic basis). "
+                             "Focused sampling is done in an orthonormal basis whose first vector is this state.")
     parser.add_argument("-nucsamp",type=str,default='cl', 
                         help="Nuclear sampling. classical/cl=classical, wigner/wig=thermal wigner, GS=ground state Wigner, clzero=classical T=0, WP=wavepacket",
                         choices=['classical','cl','wigner','wig','GS','clzero','WP'])
@@ -101,6 +104,7 @@ def read_args():
     print("Initial custom states: ",args.initstates)
     print("Initial custom probabilities: ",args.initpops)
     print("Initial basis: ",args.initbasis)
+    print("Initial state vector: ",args.initvec)
     print("Temperature: ",args.T)
     print("Reciprocal temperature: ",args.beta)
     print("Number of bath modes: ",args.nf)
@@ -700,6 +704,43 @@ def parse_init_distribution(args, ns):
 
     return state_arr, pop_arr
 
+def parse_init_vector(args, ns):
+    """Load -initvec and return an orthonormal basis U whose first column is the initial state."""
+    if args.initvec is None:
+        return None
+    cached = getattr(args, "_initvec_U", None)
+    if cached is not None:
+        return cached
+    if args.boltzinit or args.initstates is not None or args.initpops is not None:
+        raise ValueError("-initvec cannot be combined with -boltzinit or -initstates/-initpops.")
+    if args.initbasis != 'dia':
+        raise ValueError("-initvec is given in the diabatic basis; use it with -initbasis dia.")
+
+    v = np.load(args.initvec)
+    if np.iscomplexobj(v):
+        raise ValueError("-initvec currently supports real vectors only.")
+    v = np.asarray(v, dtype=np.float64).ravel()
+    if v.shape != (ns,):
+        raise ValueError(f"-initvec must have length ns={ns} (excited mapping states only), got {v.shape[0]}.")
+    norm = np.linalg.norm(v)
+    if norm == 0.0:
+        raise ValueError("-initvec is the zero vector.")
+    v = v / norm
+
+    # Drop the unit vector along v's largest component so [v, remaining unit vectors] has full rank.
+    k = int(np.argmax(np.abs(v)))
+    M = np.column_stack([v, np.delete(np.eye(ns), k, axis=1)])
+    U, _ = np.linalg.qr(M)
+    if U[:, 0] @ v < 0:
+        U[:, 0] *= -1.0
+    if not np.allclose(U[:, 0], v, atol=1e-12):
+        raise RuntimeError("Failed to build an orthonormal basis around -initvec.")
+
+    nonzero = np.nonzero(np.abs(v) > 1e-12)[0]
+    print(f"Initial state vector: {len(nonzero)} nonzero components at states {nonzero.tolist()}")
+    args._initvec_U = U
+    return U
+
 def sample(args,mass,omega,nf,ns):
     """ Sample npar sets of initial phase-space variables.
         qe and pe are real and imaginary parts of c in the diabatic representation """
@@ -710,6 +751,7 @@ def sample(args,mass,omega,nf,ns):
     qe = np.empty((ns,npar),order="F")
     pe = np.empty((ns,npar),order="F")
     init_distribution = parse_init_distribution(args, ns)
+    U_initvec = parse_init_vector(args, ns)
 
     if init_distribution is not None and args.model != 'lvc':
         raise ValueError("Custom -initstates/-initpops is currently supported only for -model lvc.")
@@ -770,7 +812,7 @@ def sample(args,mass,omega,nf,ns):
             q[:,j] = np.random.normal(qmean,qsig,nf)
             p[:,j] = np.random.normal(pmean,psig,nf)
 
-        init_state = args.init
+        init_state = 0 if U_initvec is not None else args.init
         if args.boltzinit and init_distribution is not None:
             raise ValueError("Use either -boltzinit or custom -initstates/-initpops, not both.")
 
@@ -832,7 +874,11 @@ def sample(args,mass,omega,nf,ns):
             pe[:,j] = np.sin(phi)*np.sqrt(Pn)
 
         """ Perform basis transformation (if requested) """
-        if args.initbasis=='adia':
+        if U_initvec is not None:
+            """ Convert from the basis built around -initvec to dia """
+            qe[:,j] = np.dot(U_initvec,qe[:,j])
+            pe[:,j] = np.dot(U_initvec,pe[:,j])
+        elif args.initbasis=='adia':
             """ Convert from adia to dia """
             vad,U = mashf90.get_vad(q[:,j],ns)
             qe[:,j] = np.dot(U,qe[:,j])

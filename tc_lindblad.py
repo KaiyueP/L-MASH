@@ -44,6 +44,8 @@ def _metadata(args, ns, nf, rates, eg):
     fields = ("basis", "init", "initbasis", "nucsamp", "elsamp", "beta", "dt",
               "nt", "npar", "rho", "ead", "boltzinit", "units", "tc_frozen")
     meta = {name: getattr(args, name) for name in fields}
+    if args.initvec is not None:
+        meta["initvec_sha256"] = hashlib.sha256(Path(args.initvec).read_bytes()).hexdigest()
     meta.update(format="tc-signed-spectral-v1", ns=int(ns), nf=int(nf),
                 seed=12345 if args.seed is None else int(args.seed),
                 rates_au=rates.tolist(), ground_energy_au=float(eg),
@@ -110,7 +112,7 @@ def run(args, comm=None):
     if args.disorder != "none":
         raise ValueError("TC Lindblad requires -disorder none.")
     if args.initstates is not None or args.initpops is not None:
-        raise ValueError("Custom initial mixtures are not implemented for TC; use -init or -boltzinit.")
+        raise ValueError("Custom initial mixtures are not implemented for TC; use -init, -initvec or -boltzinit.")
     if not np.isfinite(args.tc_loss_scale) or args.tc_loss_scale < 0:
         raise ValueError("-tc_loss_scale must be finite and non-negative.")
     if (args.ntraj is None or args.nt is None or args.npar < 1 or args.ntraj < 1
@@ -119,7 +121,9 @@ def run(args, comm=None):
     mass,omega,nf,ns = model.setup_model(args)
     if ns < 2:
         raise ValueError("The existing multistate MASH estimator requires at least two excited states.")
-    if args.init is None or not 0 <= args.init <= ns:
+    if args.initvec is not None:
+        model.parse_init_vector(args,ns)
+    elif args.init is None or not 0 <= args.init <= ns:
         raise ValueError(f"TC initial state must be 0..{ns}; {ns} is the absorbing ground state.")
     if args.boltzinit and args.init == ns:
         raise ValueError("-boltzinit must select a QD block, not G.")
@@ -170,7 +174,7 @@ def run(args, comm=None):
     local = {key:np.zeros_like(value) for key,value in initial.items()}
     reps = dict(site="d",dia="d",exc="e",adia="a")
     nrho = ns+1 if args.rho else 1
-    initial_ground = np.full(args.npar,int(args.init == ns),dtype=np.int32)
+    initial_ground = np.full(args.npar,int(args.initvec is None and args.init == ns),dtype=np.int32)
     if rank == 0:
         print(f"[TC Lindblad] {ns} excited mapping states + absorbing G (output index {ns})",flush=True)
         print(f"[TC Lindblad] bare-cavity population loss rates [au^-1]: {rates}",flush=True)
