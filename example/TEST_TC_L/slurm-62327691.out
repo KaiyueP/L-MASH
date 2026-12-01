@@ -1,0 +1,8 @@
+Traceback (most recent call last):
+  File "/pscratch/sd/k/kaiyuep/mash_test/TC_linblad_500fs_test/mash.py", line 110, in <module>
+    tc_lindblad.run(args, comm=comm)
+  File "/pscratch/sd/k/kaiyuep/mash_test/TC_linblad_500fs_test/tc_lindblad.py", line 114, in run
+    if not np.isfinite(args.tc_loss_scale) or args.tc_loss_scale < 0:
+AttributeError: 'Namespace' object has no attribute 'tc_loss_scale'
+cp: cannot stat 'pop.out': No such file or directory
+cp: cannot stat 'rho.npz': No such file or directory

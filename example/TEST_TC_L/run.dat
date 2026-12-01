@@ -1,0 +1,109 @@
+Input arguments:
+Model:  tc
+Units:  au
+Observable type:  pop
+Initial state:  0
+Initial custom states:  None
+Initial custom probabilities:  None
+Initial basis:  dia
+Temperature:  300.0
+Reciprocal temperature:  1.0
+Number of bath modes:  1
+Number of time steps:  500
+Time step:  40.0
+Number of trajectories:  64000
+Number of parallel processors:  128
+Diabatic coupling:  1.0
+Energy bias:  0.0
+Reorganization energy:  0
+Cutoff frequency:  0.0
+Disorder:  none
+Bath:  debye
+Polaron transformation:  None
+Wavepacket energy:  0.0
+Wavepacket width:  0.0
+Initial momentum:  0.0
+Nuclear sampling:  classical
+Electronic sampling:  focused
+Boltzmann initial distribution:  False
+Boltzmann initial states:  None
+Debug:  False
+Ead computation:  False
+Density matrix output:  True
+Seed:  None
+Using Tavis-Cummings-like Model (TC)
+Generating tc systems of dimensions 9, with bath modes 420
+TC layout: N_QD=2, nstate_per_qd=4, N_cavity=1 (cavity electronic states; cavity phonon coupling must be zero)
+reorganization energy arr:  [[4.27949062e-04 1.33940576e-04 1.32947424e-04 5.76534552e-05
+  0.00000000e+00 0.00000000e+00 0.00000000e+00 0.00000000e+00
+  0.00000000e+00]
+ [1.33940576e-04 2.34935055e-04 8.20895082e-05 1.20443053e-04
+  0.00000000e+00 0.00000000e+00 0.00000000e+00 0.00000000e+00
+  0.00000000e+00]
+ [1.32947424e-04 8.20895082e-05 2.35484555e-04 1.25936748e-04
+  0.00000000e+00 0.00000000e+00 0.00000000e+00 0.00000000e+00
+  0.00000000e+00]
+ [5.76534552e-05 1.20443053e-04 1.25936748e-04 2.08028448e-04
+  0.00000000e+00 0.00000000e+00 0.00000000e+00 0.00000000e+00
+  0.00000000e+00]
+ [0.00000000e+00 0.00000000e+00 0.00000000e+00 0.00000000e+00
+  4.27949062e-04 1.33940576e-04 1.32947424e-04 5.76534552e-05
+  0.00000000e+00]
+ [0.00000000e+00 0.00000000e+00 0.00000000e+00 0.00000000e+00
+  1.33940576e-04 2.34935055e-04 8.20895082e-05 1.20443053e-04
+  0.00000000e+00]
+ [0.00000000e+00 0.00000000e+00 0.00000000e+00 0.00000000e+00
+  1.32947424e-04 8.20895082e-05 2.35484555e-04 1.25936748e-04
+  0.00000000e+00]
+ [0.00000000e+00 0.00000000e+00 0.00000000e+00 0.00000000e+00
+  5.76534552e-05 1.20443053e-04 1.25936748e-04 2.08028448e-04
+  0.00000000e+00]
+ [0.00000000e+00 0.00000000e+00 0.00000000e+00 0.00000000e+00
+  0.00000000e+00 0.00000000e+00 0.00000000e+00 0.00000000e+00
+  0.00000000e+00]]
+TC mode partition: shared/mixed=0, qd-local=420
+[TC Lindblad] 9 excited mapping states + absorbing G (output index 9)
+[TC Lindblad] bare-cavity population loss rates [au^-1]: [4.83776865e-05]
+[TC Lindblad] signed weights; populations use trajectory-count normalization.
+[TC checkpoint] 640 trajectories
+[TC checkpoint] 1280 trajectories
+[TC checkpoint] 1920 trajectories
+[TC checkpoint] 2560 trajectories
+[TC checkpoint] 3200 trajectories
+[TC checkpoint] 3840 trajectories
+[TC checkpoint] 4480 trajectories
+[TC checkpoint] 5120 trajectories
+[TC checkpoint] 5760 trajectories
+[TC checkpoint] 6400 trajectories
+[TC checkpoint] 7040 trajectories
+[TC checkpoint] 7680 trajectories
+[TC checkpoint] 8320 trajectories
+[TC checkpoint] 8960 trajectories
+[TC checkpoint] 9600 trajectories
+[TC checkpoint] 10240 trajectories
+[TC checkpoint] 10880 trajectories
+[TC checkpoint] 11520 trajectories
+[TC checkpoint] 12160 trajectories
+[TC checkpoint] 12800 trajectories
+[TC checkpoint] 13440 trajectories
+[TC checkpoint] 14080 trajectories
+[TC checkpoint] 14720 trajectories
+[TC checkpoint] 15360 trajectories
+[TC checkpoint] 16000 trajectories
+[TC checkpoint] 16640 trajectories
+[TC checkpoint] 17280 trajectories
+[TC checkpoint] 17920 trajectories
+[TC checkpoint] 18560 trajectories
+[TC checkpoint] 19200 trajectories
+[TC checkpoint] 19840 trajectories
+[TC checkpoint] 20480 trajectories
+[TC checkpoint] 21120 trajectories
+[TC checkpoint] 21760 trajectories
+[TC checkpoint] 22400 trajectories
+[TC checkpoint] 23040 trajectories
+[TC checkpoint] 23680 trajectories
+[TC checkpoint] 24320 trajectories
+[TC checkpoint] 24960 trajectories
+[TC checkpoint] 25600 trajectories
+[TC checkpoint] 26240 trajectories
+[TC checkpoint] 26880 trajectories

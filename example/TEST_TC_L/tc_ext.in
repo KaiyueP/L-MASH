@@ -6,13 +6,13 @@
 -T 300.0
 
 # MASH initial state index and nuclear sammpling
--init 8
+-init 0
 -nucsamp classical
 #
 # Convergence
--ntraj 12800
+-ntraj 64000
 #Number of time steps per trajectory in au, au = fs * 41.34136
--nt    100
+-nt    500
 #Time step size in au, au = fs * 41.34136
 -dt    40.0
 #number of thread per mpi

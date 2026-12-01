@@ -1,0 +1,6 @@
+Traceback (most recent call last):
+  File "/pscratch/sd/k/kaiyuep/mash_test/TC_linblad_500fs_test/mash.py", line 108, in <module>
+    import tc_lindblad
+ModuleNotFoundError: No module named 'tc_lindblad'
+cp: cannot stat 'pop.out': No such file or directory
+cp: cannot stat 'rho.npz': No such file or directory
