@@ -366,6 +366,9 @@ rep = reps[args.basis]
 
 for step in range(max_steps):
     if step < nbatch_local:
+        # Absolute batch IDs avoid reusing samples when restarting or changing MPI rank count.
+        global_batch = nbatch_done_offset + int(local_batches[step])
+        np.random.seed((int(base_seed) + 1000003 * global_batch) % 2**32)
         # Sample a full batch of npar trajectories
         q0, p0, qe0, pe0 = model.sample(args, mass, omega, nf, ns)
         q = np.array(q0.copy(), order='F')
