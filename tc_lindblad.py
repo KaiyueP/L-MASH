@@ -44,6 +44,8 @@ def _metadata(args, ns, nf, rates, eg):
     fields = ("basis", "init", "initbasis", "nucsamp", "elsamp", "beta", "dt",
               "nt", "npar", "rho", "ead", "boltzinit", "units", "tc_frozen")
     meta = {name: getattr(args, name) for name in fields}
+    if getattr(args, "tc_det_ground", False):
+        meta["tc_det_ground"] = True
     if args.initvec is not None:
         meta["initvec_sha256"] = hashlib.sha256(Path(args.initvec).read_bytes()).hexdigest()
     meta.update(format="tc-signed-spectral-v1", ns=int(ns), nf=int(nf),
@@ -118,6 +120,9 @@ def run(args, comm=None):
     if (args.ntraj is None or args.nt is None or args.npar < 1 or args.ntraj < 1
             or args.nt < 0 or not np.isfinite(args.dt) or args.dt <= 0):
         raise ValueError("Require npar,ntraj,dt > 0 and nt >= 0.")
+    deterministic = getattr(args, "tc_det_ground", False)
+    if deterministic and args.ead:
+        raise ValueError("-tc_det_ground does not propagate ground nuclear paths; omit -ead.")
     mass,omega,nf,ns = model.setup_model(args)
     if ns < 2:
         raise ValueError("The existing multistate MASH estimator requires at least two excited states.")
@@ -221,7 +226,8 @@ def run(args, comm=None):
                 seeds = np.random.randint(1,2147483647,size=args.npar,dtype=np.int64)
                 result = mashf90.runpar_tc_lindblad(
                     q,p,qe,pe,initial_ground,rates,eg,seeds,reps[args.basis],args.dt,
-                    int(args.tc_frozen),nrho,args.nt,nf,ns,args.npar,len(rates))
+                    int(args.tc_frozen),nrho,args.nt,nf,ns,args.npar,len(rates),
+                    **({"det_ground": 1} if deterministic else {}))
                 bt,ead,v0,moments,rhore,rhoim,ierr = result
                 if np.any(ierr):
                     raise RuntimeError(f"Fortran trajectory error codes: {np.unique(ierr[ierr != 0]).tolist()}")

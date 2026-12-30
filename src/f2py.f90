@@ -27,10 +27,12 @@ subroutine tc_loss_components(qe,pe,rates,h,matrix,ground_weight,ns,nc)
 end subroutine
 
 subroutine runpar_tc_lindblad(q,p,qe,pe,initial_ground,rates,eg,seeds,rep,dt,frozen,nrho, &
-                              bt,ead,v0t,moments,rho_re,rho_im,ierr,nt,nf,ns,np,nc)
+                              bt,ead,v0t,moments,rho_re,rho_im,ierr,nt,nf,ns,np,nc,det_ground)
    use types
    use tc_lindblad, only: run_trajectory
    integer, intent(in) :: nt,nf,ns,np,nc,nrho,frozen
+   integer, optional, intent(in) :: det_ground
+   logical :: deterministic
    real(dp), intent(inout) :: q(nf,np),p(nf,np),qe(ns,np),pe(ns,np)
    integer, intent(in) :: initial_ground(np)
    integer(kind=8), intent(in) :: seeds(np)
@@ -42,6 +44,8 @@ subroutine runpar_tc_lindblad(q,p,qe,pe,initial_ground,rates,eg,seeds,rep,dt,fro
    real(dp) :: btr(nt+1,ns+1),er(nt+1),vr(nt+1),mr(nt+1,ns+4)
    real(dp) :: rr(nt+1,nrho,nrho),ri(nt+1,nrho,nrho)
    integer :: j
+   deterministic = .false.
+   if (present(det_ground)) deterministic = det_ground /= 0
    bt=0.d0
    ead=0.d0
    v0t=0.d0
@@ -51,7 +55,7 @@ subroutine runpar_tc_lindblad(q,p,qe,pe,initial_ground,rates,eg,seeds,rep,dt,fro
 !$omp parallel do default(shared) private(j,btr,er,vr,mr,rr,ri)
    do j=1,np
       call run_trajectory(q(:,j),p(:,j),qe(:,j),pe(:,j),initial_ground(j)/=0,rates,eg, &
-                          seeds(j),rep,dt,nt,frozen/=0,btr,er,vr,mr,rr,ri,ierr(j))
+                          seeds(j),rep,dt,nt,frozen/=0,btr,er,vr,mr,rr,ri,ierr(j),deterministic)
 !$omp critical(tc_lindblad_accumulate)
       bt=bt+btr
       ead=ead+er

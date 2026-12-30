@@ -64,6 +64,8 @@ def read_args():
     parser.add_argument("-rho", action="store_true", help="Also compute and save the full electronic density matrix in the representation selected by -basis.")
     parser.add_argument("-tc_loss_scale", type=float, default=1.0,
                         help="TC only: multiply cavity_loss_rates_au from tc_params_AU.npz; 0 gives the coherent regression run.")
+    parser.add_argument("-tc_det_ground", action="store_true",
+                        help="Accumulate absorbing TC ground population deterministically (no -ead).")
     parser.add_argument("-tc_frozen", action="store_true",
                         help="TC Lindblad validation: hold sampled nuclear coordinates and momenta fixed.")
     parser.add_argument("-debug",action="store_true",help='Run one debug trajectory and plot energy conservation etc.')

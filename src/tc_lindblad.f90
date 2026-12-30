@@ -38,7 +38,7 @@ contains
       end do
    end subroutine
 
-   subroutine loss_step(qe, pe, rates, h, weight, ground, rng, ierr)
+   subroutine loss_step(qe, pe, rates, h, weight, ground, rng, ierr, deterministic, pg)
       use mash, only: alpha
       real(dp), intent(inout) :: qe(:), pe(:), weight
       real(dp), intent(in) :: rates(:), h
@@ -55,7 +55,21 @@ contains
       call loss_components(cmplx(qe,pe,kind=dpc),rates,h,alpha,matrix,r)
       call zheev('V','U',n,matrix,n,eigenvalues,work,size(work),rwork,ierr)
       if (ierr /= 0) return
+      ! The absorbing branch never feeds back into the excited dynamics.
+      if (deterministic) then
+         pg = pg + weight*r
+         if (.not.ieee_is_finite(pg)) then
+            ierr = 103
+            return
+         end if
+         r = 0.d0
+      end if
       total = sum(abs(eigenvalues))+abs(r)
+      if (deterministic .and. total == 0.d0) then
+         weight = 0.d0
+         ground = .true.
+         return
+      end if
       if (.not.ieee_is_finite(total) .or. total <= 0.d0) then
          ierr = 101
          return
@@ -137,11 +151,13 @@ contains
    end subroutine
 
    subroutine run_trajectory(q,p,qe,pe,initial_ground,rates,eg,seed,rep,dt,nt,frozen, &
-                             bt,ead,v0t,moments,rhore,rhoim,ierr)
+                             bt,ead,v0t,moments,rhore,rhoim,ierr,deterministic)
       use pes, only: potad,grad_a
       use mash, only: evolve,cstate,step_e,step_q
       real(dp), intent(inout) :: q(:),p(:),qe(:),pe(:)
       logical, intent(in) :: initial_ground,frozen
+      logical, intent(in) :: deterministic
+      real(dp) :: pg, trace
       real(dp), intent(in) :: rates(:),eg,dt
       integer(kind=8), intent(in) :: seed
       character, intent(in) :: rep
@@ -155,6 +171,7 @@ contains
       logical :: ground,has_loss
       ierr = 0
       weight = 1.d0
+      pg = 0.d0
       ground = initial_ground
       has_loss = any(rates > 0.d0)
       rng = modulo(seed-1_8,2147483646_8)+1_8
@@ -169,8 +186,15 @@ contains
       do it=1,nt+1
          call record(q,p,qe,pe,vad,u,a,weight,ground,eg,rep,u0,bt(it,:), &
                      ead(it),v0t(it),moments(it,:),rhore(it,:,:),rhoim(it,:,:))
+         if (deterministic) then
+            bt(it,size(qe)+1) = bt(it,size(qe)+1) + pg
+            if (size(rhore,2)==size(qe)+1) rhore(it,size(qe)+1,size(qe)+1) = bt(it,size(qe)+1)
+            moments(it,size(qe)+1) = bt(it,size(qe)+1)**2
+            trace = weight + pg
+            moments(it,size(qe)+2:) = [trace,abs(trace),trace**2]
+         end if
          if (it == nt+1) exit
-         call loss_step(qe,pe,rates,dt/2.d0,weight,ground,rng,ierr)
+         call loss_step(qe,pe,rates,dt/2.d0,weight,ground,rng,ierr,deterministic,pg)
          if (ierr /= 0) exit
          if (ground) then
             if (.not.frozen) call step_q(q,p,dt)
@@ -186,7 +210,7 @@ contains
                call evolve(q,p,qe,pe,vad,u,dvdq,a,dt)
             end if
          end if
-         call loss_step(qe,pe,rates,dt/2.d0,weight,ground,rng,ierr)
+         call loss_step(qe,pe,rates,dt/2.d0,weight,ground,rng,ierr,deterministic,pg)
          if (ierr /= 0) exit
          if (.not.all(ieee_is_finite(q)) .or. .not.all(ieee_is_finite(p)) .or. &
              .not.all(ieee_is_finite(qe)) .or. .not.all(ieee_is_finite(pe))) then
